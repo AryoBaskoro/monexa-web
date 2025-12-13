@@ -3,64 +3,98 @@
 namespace App\Http\Controllers;
 
 use App\Models\Wallet;
-use App\Http\Requests\StoreWalletRequest;
-use App\Http\Requests\UpdateWalletRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class WalletController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Menampilkan daftar dompet user.
      */
     public function index()
     {
-        //
+        $wallets = Auth::user()->wallets()->orderBy('created_at', 'desc')->get();
+        return view('wallets.index', compact('wallets'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Menampilkan form tambah dompet.
      */
     public function create()
     {
-        //
+        return view('wallets.create');
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Menyimpan dompet baru ke database.
      */
-    public function store(StoreWalletRequest $request)
+    public function store(Request $request)
     {
-        //
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'type' => 'required|in:Bank,E-Wallet,Cash,Credit Card,Other',
+            'balance' => 'required|numeric|min:0',
+            'color' => 'nullable|string|max:7', // Hex color code
+        ]);
+
+        Wallet::create([
+            'user_id' => Auth::id(),
+            'name' => $request->name,
+            'type' => $request->type,
+            'balance' => $request->balance,
+            'color' => $request->color ?? '#6366f1', // Default indigo jika kosong
+        ]);
+
+        return redirect()->route('wallets.index')->with('success', 'Wallet created successfully!');
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(Wallet $wallet)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
+     * Menampilkan form edit dompet.
      */
     public function edit(Wallet $wallet)
     {
-        //
+        // Pastikan user hanya bisa edit dompet miliknya sendiri
+        if ($wallet->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        return view('wallets.edit', compact('wallet'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update data dompet.
      */
-    public function update(UpdateWalletRequest $request, Wallet $wallet)
+    public function update(Request $request, Wallet $wallet)
     {
-        //
+        if ($wallet->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'type' => 'required|in:Bank,E-Wallet,Cash,Credit Card,Other',
+            'balance' => 'required|numeric', // Boleh minus untuk update
+            'color' => 'nullable|string|max:7',
+        ]);
+
+        $wallet->update($request->only(['name', 'type', 'balance', 'color']));
+
+        return redirect()->route('wallets.index')->with('success', 'Wallet updated successfully!');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Hapus dompet (Soft Delete).
      */
     public function destroy(Wallet $wallet)
     {
-        //
+        if ($wallet->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        // Opsional: Cek apakah saldo masih ada sebelum hapus?
+        // Untuk sekarang kita izinkan hapus langsung.
+        $wallet->delete();
+
+        return redirect()->route('wallets.index')->with('success', 'Wallet deleted successfully!');
     }
 }
