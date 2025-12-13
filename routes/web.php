@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\WalletController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/transactions/transfer', [TransactionController::class, 'createTransfer'])->name('transactions.transfer');
     Route::post('/transactions', [TransactionController::class, 'store'])->name('transactions.store');
     Route::resource('wallets', WalletController::class);
+    Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
 });
 
 require __DIR__.'/auth.php';
